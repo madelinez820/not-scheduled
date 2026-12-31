@@ -235,7 +235,8 @@ function under(x, y) {
   if (m) return { magazine: m, at: m.position, name: 'Film' }
   let best = null
   WINDOWS.forEach((w, n) => {
-    if (n === here) return
+    // the window you are at counts only once you have turned away from it
+    if (n === here && Math.abs(shortest(view.yaw - w.yaw)) + Math.abs(view.pitch - w.pitch) < 0.5) return
     seen.copy(w.pane).sub(ray.ray.origin)
     const away = ray.ray.direction.angleTo(seen)
     if (away < Math.atan(19 / seen.length()) && (!best || away < best.away)) best = { window: n, at: w.pane, name: w.name, away }
@@ -330,19 +331,24 @@ function advise() {
 
 const wobble = new THREE.Vector3()
 let before = performance.now()
-let pace = 16
-let paceFrom = before
+const pace = []
+let lastFrame = before
 let coarse = 1
-let settle = before + 4000
+let late = 0
 function tick(now) {
   const dt = Math.min(0.05, (now - before) / 1000)
   before = now
   const s = now / 1000
   // slow machines get a coarser picture instead of a jerky one
-  pace += (now - paceFrom - pace) * 0.04
-  paceFrom = now
-  if (now > settle && pace > 23 && coarse > 0.45) [coarse, settle] = [coarse * 0.82, now + 1500]
-  const ratio = Math.min(devicePixelRatio, 2) * coarse
+  pace.push(now - lastFrame)
+  lastFrame = now
+  if (pace.length === 40) {
+    // the middle frame, so a hitch while something loads does not count
+    late = pace.sort((a, b) => a - b)[20] > 21 ? late + 1 : 0
+    if (late === 2 && coarse > 0.4) [coarse, late] = [coarse * 0.78, 0]
+    pace.length = 0
+  }
+  const ratio = Math.min(Math.max(devicePixelRatio, 1.5), 2) * coarse
   const w = Math.round(canvas.clientWidth * ratio)
   const h = Math.round(canvas.clientHeight * ratio)
   if (canvas.width !== w || canvas.height !== h) {
@@ -393,7 +399,7 @@ function tick(now) {
   // a tall phone needs a wider view to see as much
   const tall = Math.max(1, Math.min(1.25, 0.8 / (w / h)))
   const raised = kit.raise * kit.raise * (3 - 2 * kit.raise)
-  view.fov = (62 * (1 - raised) + 34 * raised) * tall
+  view.fov = (62 * (1 - raised) + 23 * raised) * tall
   for (const c of [near, far, hand]) {
     c.fov = view.fov
     c.aspect = w / h
@@ -420,10 +426,12 @@ function tick(now) {
   renderer.render(inside, near)
   renderer.render(glass.panes, near)
   renderer.render(kit.loose, near)
-  if (state === 'flight') {
-    renderer.clearDepth()
-    renderer.render(kit.held, hand)
-  }
+  renderer.setRenderTarget(screen.held)
+  renderer.setClearColor(0, 0)
+  renderer.clear()
+  if (state === 'flight') renderer.render(kit.held, hand)
+  // a 7 mm pupil
+  screen.uniforms.soft.value = ((raised * 0.35) / ((view.fov * Math.PI) / 180)) * h
   screen.uniforms.time.value = s
   screen.show()
 }

@@ -44,7 +44,7 @@ const fragmentShader = /* glsl */ `
   uniform sampler2D nearDetail, farColour, farHeight;
   uniform vec4 nearBox;
   uniform vec3 sun;
-  uniform float sharp;
+  uniform float sharp, punch;
   varying vec3 vUp, vRay;
   varying vec2 vLonLat;
   varying float vNear;
@@ -138,7 +138,9 @@ const fragmentShader = /* glsl */ `
     // old ground is brownish grey, ground thrown out by young craters a cooler white
     vec3 colour = mix(vec3(1.0), tint / max(shine, 0.02), 0.25);
     colour *= mix(vec3(1.05, 0.985, 0.91), vec3(0.98, 1.0, 1.02), fresh);
-    float value = 0.107 * pow(albedo / 0.107, 1.35);
+    // film flattens the ground more than an eye does
+    float value = 0.107 * pow(albedo / 0.107, 1.35 + 0.65 * punch) * (1.0 + 0.12 * punch);
+    colour *= mix(vec3(1.0), vec3(1.05, 1.0, 0.94), punch);
     gl_FragColor = vec4(colour * value * light * 1.9, 1.0);
   }
 `
@@ -237,6 +239,7 @@ export async function loadMoon(renderer) {
         eye: { value: eye },
         sun: { value: SUN },
         sharp: { value: 1 },
+        punch: { value: 1 },
       },
     }),
   )

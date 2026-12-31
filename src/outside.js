@@ -19,9 +19,19 @@ export async function loadOutside(renderer) {
     new THREE.PlaneGeometry(2 * EDGE, 2 * EDGE),
     new THREE.MeshBasicMaterial({ map: picture, blending: THREE.AdditiveBlending, transparent: true, toneMapped: false }),
   )
-  earth.material.color.setScalar(1.5)
   earth.frustumCulled = false
   scene.add(earth)
+
+  // Film sees flatter ground and a brighter Earth than an eye does, and a photograph
+  // averages many exposures, so it can ask for finer ground.
+  function through(what) {
+    const film = what === 'film'
+    const { sharp, punch } = moon.material.uniforms
+    sharp.value = film ? 0.22 : 1
+    punch.value = film ? 0 : 1
+    earth.material.color.setScalar(film ? 1.5 : 0.82)
+  }
+  through('eye')
 
   const ship = new THREE.Vector3()
   const attitude = new THREE.Quaternion()
@@ -36,6 +46,7 @@ export async function loadOutside(renderer) {
     moon,
     attitude,
     toEarth,
+    through,
     // call before drawing: puts ground under whatever this camera can see
     look: (camera, detail) => moon.lay(ship, camera, detail),
     at(time) {

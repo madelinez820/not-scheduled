@@ -1,6 +1,6 @@
 """Bake the cabin's paint, the Moon's light and a dim lamp into the packed layout.
 
-  flatpak run org.blender.Blender -b WORK/packed.blend --python bake.py -- WORK_FOLDER paint|light SAMPLES
+  flatpak run org.blender.Blender -b WORK/packed.blend --python bake.py -- WORK_FOLDER paint|light SAMPLES [panes.glb]
 
 The ship flew nose down, so in the cabin's own frame the Moon is always the same
 70 degree cap around the nose, whatever the roll. One bake of that light is exact.
@@ -12,6 +12,7 @@ import bpy
 from mathutils import Vector
 
 work, job, samples = sys.argv[sys.argv.index("--") + 1 :][:3]
+panes = sys.argv[-1]
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
@@ -109,43 +110,54 @@ for o in walls:
 matt(small, attribute="paint")
 matt(dark)
 
-world = bpy.data.worlds.new("moon")
+# The scan has gaps between its panels, and any light behind the hull would glow through
+# them. So nothing outside is lit at all: the window panes themselves shine, each point
+# sending in exactly what the Moon would send through it from every direction.
+world = bpy.data.worlds.new("black")
 scene.world = world
 world.use_nodes = True
-n, l = world.node_tree.nodes, world.node_tree.links
-n.clear()
-coord = n.new("ShaderNodeTexCoord")
-split = n.new("ShaderNodeSeparateXYZ")
-cap = n.new("ShaderNodeMath")
-cap.operation = "GREATER_THAN"
-cap.inputs[1].default_value = math.cos(math.radians(70.1))
-back = n.new("ShaderNodeBackground")
-back.inputs[0].default_value = (1.0, 0.93, 0.83, 1)
-end = n.new("ShaderNodeOutputWorld")
-l.new(coord.outputs["Generated"], split.inputs[0])
-l.new(split.outputs[2], cap.inputs[0])
-l.new(cap.outputs[0], back.inputs[1])
-l.new(back.outputs[0], end.inputs[0])
-world.cycles.sampling_method = "MANUAL"
-world.cycles.sample_map_resolution = 1024
-
-# Portals tell the renderer where the windows are, so it stops searching the walls for light.
-# Centre and outward direction of windows 5, 4, 3, 2, 1 (the left pair mirrors the right).
-W5, N5 = Vector((201, 37, -1.7)), Vector((0.604, -0.5, 0.621))
-W4, N4 = Vector((149, 12, 19.5)), Vector((0, -0.75, 0.66))
-MID = 83.6
-lean = math.radians(32.8)
-spots = [(W5, N5, 34), (W4, N4, 36), (Vector((84, -26, 20)), Vector((0, -math.cos(lean), math.sin(lean))), 32)]
-for p, d, s in spots[:2]:
-    spots.append((Vector((2 * MID - p.x, p.y, p.z)), Vector((-d.x, d.y, d.z)), s))
-for p, d, s in spots:
-    lamp = bpy.data.lights.new("portal", "AREA")
-    lamp.cycles.is_portal = True
-    lamp.size = s
-    o = bpy.data.objects.new("portal", lamp)
-    scene.collection.objects.link(o)
-    o.location = p + d.normalized() * 6
-    o.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
+next(x for x in world.node_tree.nodes if x.type == "BACKGROUND").inputs[1].default_value = 0
+before = set(bpy.data.objects)
+bpy.ops.import_scene.gltf(filepath=panes)
+glow_strength = []
+for o in [o for o in bpy.data.objects if o not in before and o.type == "MESH"]:
+    centre = sum((o.matrix_world @ v.co for v in o.data.vertices), Vector()) / len(o.data.vertices)
+    m = bpy.data.materials.new(f"moon through {o.name}")
+    m.use_nodes = True
+    n, l = m.node_tree.nodes, m.node_tree.links
+    n.clear()
+    geo = n.new("ShaderNodeNewGeometry")  # Incoming points back along the ray, into the cabin
+    split = n.new("ShaderNodeSeparateXYZ")
+    l.new(geo.outputs["Incoming"], split.inputs[0])
+    cap = n.new("ShaderNodeMath")
+    cap.operation = "LESS_THAN"
+    cap.inputs[1].default_value = -math.cos(math.radians(70.1))
+    l.new(split.outputs[2], cap.inputs[0])
+    into = n.new("ShaderNodeVectorMath")
+    into.operation = "DOT_PRODUCT"
+    into.inputs[1].default_value = Vector((83.6, 60, -20)) - centre
+    l.new(geo.outputs["Incoming"], into.inputs[0])
+    inside = n.new("ShaderNodeMath")
+    inside.operation = "GREATER_THAN"
+    inside.inputs[1].default_value = 0
+    l.new(into.outputs["Value"], inside.inputs[0])
+    both = n.new("ShaderNodeMath")
+    both.operation = "MULTIPLY"
+    l.new(cap.outputs[0], both.inputs[0])
+    l.new(inside.outputs[0], both.inputs[1])
+    gate = n.new("ShaderNodeMath")
+    gate.operation = "MULTIPLY"
+    gate.inputs[1].default_value = 1
+    l.new(both.outputs[0], gate.inputs[0])
+    glow_strength.append(gate.inputs[1])
+    emit = n.new("ShaderNodeEmission")
+    emit.inputs[0].default_value = (1.0, 0.93, 0.83, 1)
+    l.new(gate.outputs[0], emit.inputs[1])
+    end = n.new("ShaderNodeOutputMaterial")
+    l.new(emit.outputs[0], end.inputs[0])
+    o.data.materials.clear()
+    o.data.materials.append(m)
+    print("PANE", o.name, [round(c) for c in centre], flush=True)
 
 scene.cycles.max_bounces = 8
 scene.cycles.diffuse_bounces = 8
@@ -163,8 +175,8 @@ def light(kind):
 light("moon")
 
 # Two small flood lamps on the couch struts, turned right down.
-cap.operation = "MULTIPLY"
-cap.inputs[1].default_value = 0
+for strength in glow_strength:
+    strength.default_value = 0
 for x in (45, 123):
     lamp = bpy.data.lights.new("flood", "AREA")
     lamp.energy = 40000

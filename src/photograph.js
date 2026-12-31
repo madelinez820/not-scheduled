@@ -134,8 +134,7 @@ export function makeDarkroom(renderer, outside, inside) {
     renderer.setClearColor(black, 1)
     renderer.setRenderTarget(exposed)
     renderer.clear()
-    const { sharp } = outside.moon.material.uniforms
-    sharp.value = 0.22
+    outside.through('film')
     for (let i = 0; i < PASSES; i++) {
       // step the lens by fractions of a pixel so the passes add up to one sharp frame
       lens.setViewOffset(SIZE, SIZE, ((i * 0.7549) % 1) - 0.5, ((i * 0.5698) % 1) - 0.5, SIZE, SIZE)
@@ -145,7 +144,7 @@ export function makeDarkroom(renderer, outside, inside) {
       renderer.setRenderTarget(exposed)
       renderer.render(adding, still)
     }
-    sharp.value = 1
+    outside.through('eye')
 
     renderer.setRenderTarget(mask)
     renderer.setClearColor(white, 1)
