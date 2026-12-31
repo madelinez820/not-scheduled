@@ -49,6 +49,13 @@ export function makeScreen(renderer) {
           float turn = hash(gl_FragCoord.xy) * 6.2832;
           float own = smear(vUv);
           float widest = size.y * 0.022;
+          // most of the view has nothing close beside it: look round the rim before doing the work
+          float close = own;
+          for (int i = 0; i < 10; i++) {
+            float a = float(i) * 0.62832;
+            close = max(close, smear(vUv + widest * vec2(cos(a), sin(a)) / size));
+          }
+          if (close < 1.0) return centre;
           vec3 front = vec3(0.0), behind = vec3(0.0);
           float cover = 0.0, rest = 0.0;
           for (int i = 0; i < N; i++) {
