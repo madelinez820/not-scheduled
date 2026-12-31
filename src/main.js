@@ -57,6 +57,7 @@ const ease = (x) => x * x * x * (x * (6 * x - 15) + 10)
 const shortest = (a) => Math.atan2(Math.sin(a), Math.cos(a))
 
 function goTo(n) {
+  drift.yaw = drift.pitch = 0
   const w = WINDOWS[n]
   const from = view.at.clone()
   const bend = from.clone().lerp(w.eye, 0.5)
@@ -244,21 +245,27 @@ function under(x, y) {
 
 let last = null
 let moved = 0
+const drift = { yaw: 0, pitch: 0, at: 0 } // your head keeps turning a little after a flick
 let pointer = null
 canvas.tabIndex = 0
 canvas.addEventListener('pointerdown', (e) => {
   canvas.setPointerCapture(e.pointerId)
   last = e
   moved = 0
+  drift.yaw = drift.pitch = 0
 })
 canvas.addEventListener('pointermove', (e) => {
   pointer = e.pointerType === 'mouse' ? e : null
   if (!last || state !== 'flight') return
-  const k = ((view.fov * Math.PI) / 180 / canvas.clientHeight) * 1.15
+  const k = ((view.fov * Math.PI) / 180 / canvas.clientHeight) * (kit.wantRaised ? 1 : 2)
   const dx = e.clientX - last.clientX
   const dy = e.clientY - last.clientY
   view.yaw -= dx * k
   view.pitch = Math.max(-1.4, Math.min(1.4, view.pitch + dy * k))
+  const gap = Math.max(4, e.timeStamp - last.timeStamp) / 1000
+  drift.yaw += ((-dx * k) / gap - drift.yaw) * 0.4
+  drift.pitch += ((dy * k) / gap - drift.pitch) * 0.4
+  drift.at = e.timeStamp
   moved += Math.hypot(dx, dy)
   if (moved > 6 && travel) travel.steer = false
   if (moved > 80) learned.looked = true
@@ -266,6 +273,7 @@ canvas.addEventListener('pointermove', (e) => {
 })
 canvas.addEventListener('pointerup', (e) => {
   last = null
+  if (e.timeStamp - drift.at > 60 || kit.wantRaised || moved < 7) drift.yaw = drift.pitch = 0
   if (moved > 6 || state !== 'flight' || kit.wantRaised || kit.busy) return
   const hit = under(e.clientX, e.clientY)
   if (hit?.magazine) kit.take(hit.magazine, near)
@@ -274,6 +282,7 @@ canvas.addEventListener('pointerup', (e) => {
     learned.moved = true
   }
 })
+canvas.addEventListener('pointercancel', () => (last = null))
 canvas.addEventListener('wheel', (e) => {
   if (kit.wantRaised) aperture = Math.max(0, Math.min(STOPS.length - 1, aperture + Math.sign(e.deltaY)))
 })
@@ -313,7 +322,7 @@ function advise() {
     else if (kit.wantRaised && !learned.shot) text = 'Line it up in the ring, then press Shutter'
   } else if (state === 'flight' && !kit.busy && !kit.reading) {
     const colour = filmOf(kit.loaded.userData.letter) === 'colour'
-    if (!colour && time > 104) text = 'You have black and white film in. Look behind you and click a loose magazine'
+    if (!colour && time > 104) text = 'This film is black and white. Look behind you for a loose magazine and click it'
     else if (colour && here === 0 && time > 114) text = 'The Earth has left this window. Look round and click another'
   }
   if ($('hint').textContent !== text) $('hint').textContent = text
@@ -358,7 +367,14 @@ function tick(now) {
     }
     if (travel.t === 1) travel = null
   }
-  const step = dt * (kit.wantRaised ? 0.35 : 1)
+  if (!last && (drift.yaw || drift.pitch)) {
+    view.yaw += drift.yaw * dt
+    view.pitch = Math.max(-1.4, Math.min(1.4, view.pitch + drift.pitch * dt))
+    const slow = Math.exp(-dt * 3.6)
+    drift.yaw *= slow
+    drift.pitch *= slow
+  }
+  const step = dt * (kit.wantRaised ? 0.35 : 1.6)
   if (keys.has('ArrowLeft')) view.yaw -= step
   if (keys.has('ArrowRight')) view.yaw += step
   if (keys.has('ArrowUp')) view.pitch += step
@@ -417,4 +433,4 @@ $('begin').textContent = 'Begin'
 $('begin').disabled = false
 $('begin').onclick = begin
 
-if (import.meta.env.DEV) window.ns = { THREE, view, light, kit, outside, inside, glass, screen, renderer, expose, frames: () => frames, goTo, at: (t) => (clock = () => t), run: (t) => play(t).then((c) => (clock = c)), develop, tick, near, WINDOWS }
+if (import.meta.env.DEV) window.ns = { THREE, now: () => time, view, light, kit, outside, inside, glass, screen, renderer, expose, frames: () => frames, goTo, at: (t) => (clock = () => t), run: (t) => play(t).then((c) => (clock = c)), develop, tick, near, WINDOWS }

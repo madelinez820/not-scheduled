@@ -65,7 +65,7 @@ export async function play(from) {
   const begin = audio.currentTime + 0.05
   source.start(begin, from - TAPE_START)
   gain.gain.setValueAtTime(0, begin)
-  gain.gain.linearRampToValueAtTime(1, begin + 1.2)
+  gain.gain.linearRampToValueAtTime(1.4, begin + 1.2)
   return () => from + Math.max(0, audio.currentTime - begin)
 }
 

@@ -7,8 +7,8 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 const FLOATING = [
   // letter, where it hangs, which way it is turned, how it tumbles
   ['D', [176, 22, -46], [0.9, 0.4, 0.2], [0.07, -0.05, 0.04]],
-  ['F', [133, 6, -52], [0.5, -0.9, 0.1], [-0.05, 0.08, 0.03]],
-  ['B', [112, -14, -44], [2.6, 0.5, 0.7], [0.1, 0.06, -0.05]],
+  ['B', [128, -5, -66], [0.5, -0.9, 0.1], [-0.05, 0.08, 0.03]],
+  ['F', [112, -14, -44], [2.6, 0.5, 0.7], [0.1, 0.06, -0.05]],
   ['G', [104, 16, -30], [0.2, 1.2, -0.4], [0.04, -0.09, 0.06]],
 ]
 export const filmOf = (letter) => (letter === 'B' ? 'colour' : 'black')
