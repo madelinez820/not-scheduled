@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Apollo 8, 24 December 1968. You have the camera and the Earth is about to come up." />
+    <title>Not Scheduled</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+
+    <section id="start">
+      <h1>Not Scheduled</h1>
+      <p>24 December 1968, behind the Moon in Apollo 8.<br />You are Bill Anders. Your job on this pass is to photograph craters, in black and white.</p>
+      <button id="begin" disabled>Loading</button>
+    </section>
+
+    <p id="caption" aria-live="polite"></p>
+    <p id="hint"></p>
+    <nav id="hands"></nav>
+    <p id="place"></p>
+
+    <section id="table" hidden></section>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
