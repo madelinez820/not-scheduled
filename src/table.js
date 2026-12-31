@@ -71,8 +71,9 @@ function keep(canvas, name) {
 
 export function layOut(root, frames, again) {
   const base = import.meta.env.BASE_URL
-  const score = (f) => (f.earth ? 4 : 0) + (f.film === 'colour' ? 2 : 0) + (f.stop === 'f/11' ? 1 : 0)
-  let pick = frames.reduce((a, b) => (!a || score(b) >= score(a) ? b : a), null)
+  // open on the best one; between equals, the nearest to his
+  const score = (f) => (f.earth ? 4 : 0) + (f.film === 'colour' ? 2 : 0) + (f.stop === 'f/11' ? 1 : 0) - Math.abs(f.time - SHUTTER) / 1000
+  let pick = frames.reduce((a, b) => (!a || score(b) > score(a) ? b : a), null)
 
   const mine = el('figure')
   const his = el('figure')
