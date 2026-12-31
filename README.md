@@ -2,7 +2,9 @@
 
 You are in Apollo 8 on Christmas Eve 1968, with the crew's real voices, and the Earth is about to come up: find the colour film, get to a clear window and take the photograph.
 
-@@TOP@@
+[![The Earth just above the Moon's edge, seen through the side window of an Apollo cabin, with a Hasselblad loaded with black and white film in front of it](screenshot.png)](recordings/demo/full-run-2-find-the-film-and-take-the-photograph.mp4)
+
+**[▶ Watch the demo](recordings/demo/full-run-2-find-the-film-and-take-the-photograph.mp4)** (1:42, with sound)
 
 ## Run it
 
@@ -34,7 +36,7 @@ When the tape runs out you see your frames on a light table beside the real ones
 
 **The clock** is the tape. The picture asks the sound card what second it is, so the voices and the Earth cannot drift apart.
 
-The scripts that made every file are in `tools/`. You don't need them, or Blender, to run it.
+The scripts that made every file are in `tools/`, with the Blender file for the camera. The cabin's Blender files are over GitHub's 100 MB limit, so only the scripts that build them are here. You don't need any of it, or Blender, to run the game.
 
 ## What is real and what is not
 
