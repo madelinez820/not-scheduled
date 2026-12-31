@@ -42,7 +42,7 @@ figcaption { white-space: pre-line; margin-top: 10px; font-size: 18px; line-heig
 figcaption b { display: block; font-weight: 400; font-size: 24px; }
 .strip { display: flex; max-width: 100%; overflow-x: auto; background: #0c0b0a; padding: 0 4px; }
 .strip:empty { display: none; }
-.strip button { padding: 9px 4px; flex: none; opacity: 0.55; }
+.strip button { padding: 9px 4px; flex: none; opacity: 0.4; }
 .strip button[aria-current='true'], .strip button:hover { opacity: 1; }
 .strip canvas { display: block; width: 84px; height: 84px; }
 .after { display: flex; column-gap: clamp(24px, 6vw, 44px); flex-wrap: wrap; justify-content: center; }

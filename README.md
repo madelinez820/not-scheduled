@@ -52,7 +52,7 @@ Not real, or not certain:
 
 ## What doesn't work yet
 
-- 75 MB is a lot on a slow connection, and the page only says "Loading".
+- 75 MB is a lot to wait for on a slow connection.
 - It has been tried in Chrome on one Linux PC, on a fast and a slow graphics chip, and at phone size there. It has not been tried on a real phone, or in Safari or Firefox.
 - Slow computers get a softer picture.
 - The scan is blurry very close up.

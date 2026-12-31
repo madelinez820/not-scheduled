@@ -1,5 +1,6 @@
 import * as THREE from 'three'
 import { loadOutside } from './outside.js'
+import { arriving } from './moon.js'
 import { loadCabin, light } from './cabin.js'
 import { loadGlass } from './glass.js'
 import { makeScreen } from './screen.js'
@@ -27,7 +28,14 @@ const renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-perfor
 renderer.autoClear = false
 const screen = makeScreen(renderer)
 
-const [outside, cabin, glass, kit] = await Promise.all([loadOutside(renderer), loadCabin(renderer), loadGlass(), loadKit(renderer), loadTape()])
+arriving.show = () => {
+  const part = arriving.got / arriving.of
+  $('begin').textContent = part < 1 ? `Loading the Moon, ${Math.floor(part * 100)}%` : 'Loading the ship'
+}
+const [outside, cabin, glass, kit] = await Promise.all([loadOutside(renderer), loadCabin(renderer), loadGlass(), loadKit(renderer), loadTape()]).catch((problem) => {
+  $('begin').textContent = 'Something did not load. Reload the page to try again.'
+  throw problem
+})
 const inside = new THREE.Scene().add(cabin)
 const expose = makeDarkroom(renderer, outside, inside)
 light.moon.value = MOONLIGHT
@@ -315,6 +323,17 @@ function speak() {
   $('caption').replaceChildren(...(line ? [who, line[3]] : []))
 }
 
+// The ship is turning, so a held camera loses the Earth in a quarter of a minute.
+function slipped() {
+  toEarth.copy(outside.toEarth).applyQuaternion(far.quaternion.clone().invert())
+  const x = Math.atan2(toEarth.x, -toEarth.z)
+  const y = Math.atan2(toEarth.y, -toEarth.z)
+  const off = Math.max(Math.abs(x), Math.abs(y))
+  if (off < 0.105 || off > 0.6) return ''
+  const way = Math.abs(x) > Math.abs(y) ? (x < 0 ? 'to the left' : 'to the right') : y > 0 ? 'above' : 'below'
+  return `The Earth is ${way}. Drag to bring it back`
+}
+
 function advise() {
   let text = ''
   if (state === 'flight' && time < 90) {
@@ -325,6 +344,7 @@ function advise() {
     const colour = filmOf(kit.loaded.userData.letter) === 'colour'
     if (!colour && time > 104) text = 'This film is black and white. Look behind you for a loose magazine and click it'
     else if (colour && here === 0 && time > 114) text = 'The Earth has left this window. Look round and click another'
+    else if (kit.wantRaised) text = slipped()
   }
   if ($('hint').textContent !== text) $('hint').textContent = text
 }

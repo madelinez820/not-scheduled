@@ -168,10 +168,22 @@ function patchGeometry() {
   return g
 }
 
+// Most of the wait is the Moon, so the start screen counts its bytes.
+export const arriving = { got: 0, of: 0, show() {} }
+
 async function bitmap(url, options) {
   const r = await fetch(url)
   if (!r.ok) throw new Error(`${url}: ${r.status}`)
-  return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...options })
+  arriving.of += Number(r.headers.get('content-length'))
+  const count = new TransformStream({
+    transform(piece, out) {
+      arriving.got += piece.byteLength
+      arriving.show()
+      out.enqueue(piece)
+    },
+  })
+  const file = await new Response(r.body.pipeThrough(count)).blob()
+  return createImageBitmap(file, { colorSpaceConversion: 'none', premultiplyAlpha: 'none', ...options })
 }
 
 // Heights are stored as 16 bits split over red and green, a third of a metre a step.
