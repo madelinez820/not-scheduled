@@ -52,26 +52,6 @@ Not real, or not certain:
 - Nobody wrote down the second the black and white frame was taken. "About 75:47:37" is my estimate from where the Earth is in it, so the page never scores you against it. Accounts also differ on who pressed the shutter for that one.
 - In the real cabin Lovell passed Anders the film. Here you find it yourself.
 
-## What doesn't work yet
-
-- 75 MB is a lot to wait for on a slow connection.
-- It has been tried in Chrome on one Linux PC, on a fast and a slow graphics chip, and at phone size there. It has not been tried on a real phone, or in Safari or Firefox.
-- Slow computers get a softer picture.
-- The scan is blurry very close up.
-- There is no way to turn the camera on its side, which is how Anders held it.
-
-## Three ideas for taking it further
-
-1. **Lovell's window.** Two players on one tape, one hunting for the film and passing it across the cabin.
-2. **The next pass.** The Earth came up again on every orbit. Let people pick a later one, with nothing on the tape to warn them.
-3. **A print by post.** Send your frame off as a real square print with its mission time on the back.
-
-## What inspired it
-
-- [Earthrise: The 45th Anniversary](https://svs.gsfc.nasa.gov/4129), NASA's reconstruction by Ernie Wright. It is a film you watch. Here you have the camera, and you can miss it.
-- [The Apollo 8 Flight Journal](https://apollojournals.org/afj/ap08fj/16day4_orbit4.html), which has the words spoken and the story of the photographs.
-- Frank Borman's line on the tape: "Hey, don't take that, it's not scheduled."
-
 ## Sources and licences
 
 | What | From | Terms |
