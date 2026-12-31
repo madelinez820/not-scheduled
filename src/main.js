@@ -16,7 +16,7 @@ const APERTURE = [5.6, 8, 11, 16, 22]
 
 // Where you can float to. yaw 0 faces the hatch, a quarter turn right faces the side window.
 const WINDOWS = [
-  { name: 'Side window', eye: [150, -18, -38], yaw: 1.5, pitch: -0.28, pane: [201, -1.7, -37], haze: 0.05 },
+  { name: 'Side window', eye: [150, -18, -38], yaw: 1.5, pitch: -0.28, pane: [201, -1.7, -37], haze: 0.09 },
   { name: 'Rendezvous window', eye: [150, 14, -30], yaw: 0, pitch: -0.32, pane: [148.8, 20.1, -10.7], haze: 0 },
   { name: 'Hatch window', eye: [84, 14, -8], yaw: 0, pitch: -0.32, pane: [83.7, 27.5, 16.7], haze: 0.2 },
 ].map((w) => ({ ...w, eye: new THREE.Vector3(...w.eye), pane: new THREE.Vector3(...w.pane) }))
@@ -72,7 +72,7 @@ function goTo(n) {
     steer: true,
   }
   here = n
-  kit.light(reflections[n], 1.6)
+  kit.light(reflections[n], 3)
 }
 
 // What a shiny black camera sees around it, once for each window.
@@ -84,6 +84,7 @@ function takeReflections() {
   box.updateCoordinateSystem()
   const prefilter = new THREE.PMREMGenerator(renderer)
   outside.at(110)
+  outside.look(null)
   for (const w of WINDOWS) {
     box.position.copy(w.eye)
     box.updateMatrixWorld(true)
@@ -94,6 +95,8 @@ function takeReflections() {
       renderer.setRenderTarget(cube, face)
       renderer.clear()
       renderer.render(outside.scene, far)
+      renderer.clearDepth()
+      renderer.render(glass.holes, side)
       renderer.clearDepth()
       renderer.render(inside, side)
     })
@@ -129,7 +132,7 @@ function restart() {
   view.at.copy(WINDOWS[0].eye)
   view.yaw = WINDOWS[0].yaw
   view.pitch = WINDOWS[0].pitch
-  kit.light(reflections[0], 1.6)
+  kit.light(reflections[0], 3)
 }
 restart()
 set('start')
@@ -308,17 +311,29 @@ function advise() {
     if (!learned.looked) text = 'Drag to look around'
     else if (!learned.raised) text = 'Raise the camera and photograph a crater'
     else if (kit.wantRaised && !learned.shot) text = 'Line it up in the ring, then press Shutter'
+  } else if (state === 'flight' && !kit.busy && !kit.reading) {
+    const colour = filmOf(kit.loaded.userData.letter) === 'colour'
+    if (!colour && time > 104) text = 'You have black and white film in. Look behind you and click a loose magazine'
+    else if (colour && here === 0 && time > 114) text = 'The Earth has left this window. Look round and click another'
   }
   if ($('hint').textContent !== text) $('hint').textContent = text
 }
 
 const wobble = new THREE.Vector3()
 let before = performance.now()
+let pace = 16
+let paceFrom = before
+let coarse = 1
+let settle = before + 4000
 function tick(now) {
   const dt = Math.min(0.05, (now - before) / 1000)
   before = now
   const s = now / 1000
-  const ratio = Math.min(devicePixelRatio, 2)
+  // slow machines get a coarser picture instead of a jerky one
+  pace += (now - paceFrom - pace) * 0.04
+  paceFrom = now
+  if (now > settle && pace > 23 && coarse > 0.45) [coarse, settle] = [coarse * 0.82, now + 1500]
+  const ratio = Math.min(devicePixelRatio, 2) * coarse
   const w = Math.round(canvas.clientWidth * ratio)
   const h = Math.round(canvas.clientHeight * ratio)
   if (canvas.width !== w || canvas.height !== h) {
@@ -344,8 +359,8 @@ function tick(now) {
     if (travel.t === 1) travel = null
   }
   const step = dt * (kit.wantRaised ? 0.35 : 1)
-  if (keys.has('ArrowLeft')) view.yaw += step
-  if (keys.has('ArrowRight')) view.yaw -= step
+  if (keys.has('ArrowLeft')) view.yaw -= step
+  if (keys.has('ArrowRight')) view.yaw += step
   if (keys.has('ArrowUp')) view.pitch += step
   if (keys.has('ArrowDown')) view.pitch -= step
 
@@ -379,12 +394,15 @@ function tick(now) {
   $('place').textContent = hit?.name ?? ''
   if (hit) $('place').style.transform = `translate(${pointer.clientX + 18}px, ${pointer.clientY - 34}px)`
 
+  outside.look(far)
   renderer.setRenderTarget(screen.target)
   renderer.clear()
   renderer.render(outside.scene, far)
   renderer.clearDepth()
+  renderer.render(glass.holes, near)
+  renderer.clearDepth()
   renderer.render(inside, near)
-  renderer.render(glass, near)
+  renderer.render(glass.panes, near)
   renderer.render(kit.loose, near)
   if (state === 'flight') {
     renderer.clearDepth()

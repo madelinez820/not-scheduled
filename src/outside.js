@@ -36,9 +36,10 @@ export async function loadOutside(renderer) {
     moon,
     attitude,
     toEarth,
+    // call before drawing: puts ground under whatever this camera can see
+    look: (camera, detail) => moon.lay(ship, camera, detail),
     at(time) {
       fly(time, ship, attitude)
-      moon.moveTo(ship)
       toEarth.copy(EARTH).sub(ship)
       const distance = toEarth.length()
       toEarth.normalize()

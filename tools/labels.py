@@ -57,3 +57,30 @@ for letter, stock, kind, colour in (
     tape(768, 512, colour, [(f"MAG {letter}", 170, 26, 7), (stock, 130, 212, 5), (kind, 72, 384, 3)]).save(f"{out}/label-{letter}.webp", quality=90)
 
 tape(768, 200, ORANGE, [("REMOVE DARKSLIDE", 66, 22, 3), ("BEFORE INSTALLING MAGAZINE", 44, 122, 2)]).save(f"{out}/label-slide.webp", quality=90)
+
+# What is engraved round the barrel of the 250 mm lens: distance above, aperture below.
+W, H = 4096, 430
+im = Image.new("RGBA", (W, H), (205, 202, 190, 0))
+d = ImageDraw.Draw(im)
+BONE, AMBER = (205, 202, 190, 235), (214, 150, 60, 235)
+def engrave(x, y, text, size, ink, bold=1):
+    f = gorton(size)
+    d.text((x - d.textlength(text, font=f) / 2, y), text, font=f, fill=ink, stroke_width=bold, stroke_fill=ink)
+for turn in (0, W // 2):
+    for i, (m, ft) in enumerate((("2.5", "8"), ("3", "10"), ("4", "13"), ("5", "16"), ("7", "23"), ("10", "33"), ("20", "65"), ("\u221e", "\u221e"))):
+        x = turn + 160 + i * 235
+        if m == "\u221e":  # the font has none: two loops
+            for y in (22, 98):
+                d.ellipse([x - 34, y + 4, x, y + 38], outline=BONE if y < 50 else AMBER, width=6)
+                d.ellipse([x, y + 4, x + 34, y + 38], outline=BONE if y < 50 else AMBER, width=6)
+        else:
+            engrave(x, 10, m, 60, BONE)
+            engrave(x, 86, ft, 50, AMBER)
+        d.line([x, 160, x, 186], fill=BONE, width=5)
+    d.line([turn, 214, turn + W // 2, 214], fill=(205, 202, 190, 120), width=3)
+    for i, stop in enumerate(("45", "32", "22", "16", "11", "8", "5.6", "8", "11", "16", "22", "32", "45")):
+        x = turn + 90 + i * 155
+        d.line([x, 236, x, 262], fill=BONE, width=5)
+        engrave(x, 270, stop, 46, BONE)
+    engrave(turn + W // 4, 344, "SONNAR  1:5.6  f=250mm", 58, BONE)
+im.filter(ImageFilter.GaussianBlur(0.7)).save(f"{out}/label-lens.webp", quality=92)

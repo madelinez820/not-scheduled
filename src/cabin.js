@@ -23,7 +23,9 @@ const wall = {
     varying vec2 vUv;
     void main() {
       vec3 a = texture(moonMap, vUv).rgb, b = texture(lampMap, vUv).rgb;
-      gl_FragColor = vec4(texture(paint, vUv).rgb * (a * a * a * moon + b * b * b * lamp), 1.0);
+      // the light was baked on the inside face; the backs of panels only show through cracks
+      float inner = gl_FrontFacing ? 1.0 : 0.03;
+      gl_FragColor = vec4(texture(paint, vUv).rgb * (a * a * a * moon + b * b * b * lamp) * inner, 1.0);
     }
   `,
 }
@@ -43,6 +45,33 @@ const small = {
     varying vec3 vColour;
     void main() { gl_FragColor = vec4(vColour, 1.0); }
   `,
+}
+
+// Half a million triangles is too many to draw when most are behind you. Deal them into
+// half-metre blocks that share the same corners, so whole blocks can be skipped.
+function deal(part, block = 50) {
+  const { index, attributes } = part.geometry
+  const { array: at } = attributes.position
+  const hands = new Map()
+  for (let i = 0; i < index.count; i += 3) {
+    const v = index.getX(i) * 3
+    const key = Math.round(at[v] / block) * 10000 + Math.round(at[v + 1] / block) * 100 + Math.round(at[v + 2] / block)
+    if (!hands.has(key)) hands.set(key, [])
+    hands.get(key).push(index.getX(i), index.getX(i + 1), index.getX(i + 2))
+  }
+  const box = new THREE.Box3()
+  const p = new THREE.Vector3()
+  return [...hands.values()].map((list) => {
+    const g = new THREE.BufferGeometry()
+    g.attributes = attributes
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(list), 1))
+    box.makeEmpty()
+    for (const v of list) box.expandByPoint(p.fromArray(at, v * 3))
+    g.boundingSphere = box.getBoundingSphere(new THREE.Sphere())
+    const m = new THREE.Mesh(g, part.material)
+    m.matrixAutoUpdate = false
+    return m
+  })
 }
 
 export async function loadCabin(renderer) {
@@ -71,5 +100,7 @@ export async function loadCabin(renderer) {
       part.material = new THREE.ShaderMaterial({ ...wall, side: THREE.DoubleSide, uniforms: { paint, moonMap, lampMap, ...light } })
     }),
   )
-  return scene
+  const cabin = new THREE.Group()
+  for (const part of scene.children) cabin.add(...deal(part))
+  return cabin
 }

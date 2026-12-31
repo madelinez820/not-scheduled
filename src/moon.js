@@ -55,6 +55,11 @@ const fragmentShader = /* glsl */ `
     return fract((q.xxy + q.yzz) * q.zyx);
   }
 
+  float mottle(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(hash3(i).x, hash3(i + vec2(1, 0)).x, f.x), mix(hash3(i + vec2(0, 1)).x, hash3(i + vec2(1, 1)).x, f.x), f.y) - 0.5;
+  }
   // The maps stop at about 100 m a pixel. Below that the ground is peppered with small
   // young craters, which show as bright specks. These are made up, not mapped: for each
   // doubling in size there are about four times fewer.
@@ -69,15 +74,12 @@ const fragmentShader = /* glsl */ `
       float d = length(fract(p) - 0.25 - 0.5 * h.xy);
       float soft = pixel / cell;
       float dot_ = smoothstep(r + soft, r * 0.3, d) * min(1.0, r * r / (soft * soft + 1e-6));
-      sum += dot_ * step(0.45, fract(h.x * 91.7 + h.y * 47.3)) * (0.4 + 0.6 * h.z);
+      // they come in drifts, thrown out together, with bare ground between
+      float drift = mottle(km * 0.045 + 3.0) + 0.6 * mottle(km * 0.19 + 8.0);
+      sum += dot_ * step(fract(h.x * 91.7 + h.y * 47.3), 0.16 + 0.3 * drift) * (0.15 + 0.85 * h.z * h.z);
       cell *= 2.0;
     }
     return sum;
-  }
-  float mottle(vec2 p) {
-    vec2 i = floor(p), f = fract(p);
-    f = f * f * (3.0 - 2.0 * f);
-    return mix(mix(hash3(i).x, hash3(i + vec2(1, 0)).x, f.x), mix(hash3(i + vec2(0, 1)).x, hash3(i + vec2(1, 1)).x, f.x), f.y) - 0.5;
   }
 
   void main() {
@@ -113,8 +115,10 @@ const fragmentShader = /* glsl */ `
     float pixel = min(span.x, span.y) * (0.4 + 0.6 * sharp);
     float s = specks(km, pixel);
     float rough = mottle(km * 2.3) + mottle(km * 5.1 + 9.0) * smoothstep(0.4, 0.05, pixel);
-    albedo *= 1.0 + 0.13 * rough + 0.55 * s;
-    fresh = min(1.0, fresh + 0.7 * s);
+    // dust slides off steep walls and leaves clean, brighter rock
+    float steep = smoothstep(0.16, 0.6, length(slope));
+    albedo *= 1.0 + 0.08 * rough + 0.6 * s + 0.24 * steep;
+    fresh = min(1.0, fresh + 0.7 * s + 0.3 * steep);
 
     vec3 up = normalize(vUp);
     vec3 east = normalize(vec3(-up.y, up.x, 0.0));
@@ -133,9 +137,9 @@ const fragmentShader = /* glsl */ `
 
     // old ground is brownish grey, ground thrown out by young craters a cooler white
     vec3 colour = mix(vec3(1.0), tint / max(shine, 0.02), 0.25);
-    colour *= mix(vec3(1.05, 1.0, 0.87), vec3(0.98, 1.0, 1.02), fresh);
+    colour *= mix(vec3(1.05, 0.985, 0.91), vec3(0.98, 1.0, 1.02), fresh);
     float value = 0.107 * pow(albedo / 0.107, 1.35);
-    gl_FragColor = vec4(colour * value * light * 2.35, 1.0);
+    gl_FragColor = vec4(colour * value * light * 1.9, 1.0);
   }
 `
 
@@ -240,6 +244,11 @@ export async function loadMoon(renderer) {
 
   let count = 0
   const middle = new THREE.Vector3()
+  const frustum = new THREE.Frustum()
+  const seen = new THREE.Matrix4()
+  const bound = new THREE.Sphere()
+  let looking = false
+  let coarse = 0.3
   function visit(west, south, size, altitude) {
     const lat = (south + size / 2) * rad
     const lon = (west + size / 2) * rad
@@ -248,8 +257,13 @@ export async function loadMoon(renderer) {
     const angle = middle.angleTo(eye)
     // nothing beyond the horizon, plus what a tall mountain could still show
     if (angle - reach > 0.46) return
+    if (looking && size < 20) {
+      bound.center.copy(middle).multiplyScalar(MOON_RADIUS).sub(eye)
+      bound.radius = reach * MOON_RADIUS + 9
+      if (!frustum.intersectsSphere(bound)) return
+    }
     const distance = Math.hypot(altitude, Math.max(0, angle - reach) * MOON_RADIUS)
-    if (size > 0.18 && size * rad * MOON_RADIUS > distance * 0.3) {
+    if (size > 0.18 && size * rad * MOON_RADIUS > distance * coarse) {
       const s = size / 2
       visit(west, south, s, altitude)
       visit(west + s, south, s, altitude)
@@ -258,13 +272,16 @@ export async function loadMoon(renderer) {
     } else if (count < MAX_TILES) tiles.setXYZ(count++, west, south, size)
   }
 
-  mesh.moveTo = (position) => {
+  // Lay out ground for one view: only what that lens can see, finer near by.
+  mesh.lay = (position, camera, detail = 0.42) => {
     eye.copy(position)
+    coarse = detail
+    looking = !!camera
+    if (camera) frustum.setFromProjectionMatrix(seen.multiplyMatrices(camera.projectionMatrix, seen.makeRotationFromQuaternion(camera.quaternion).transpose()))
     count = 0
     for (let w = -180; w < 180; w += 45) for (let s = -90; s < 90; s += 45) visit(w, s, 45, eye.length() - MOON_RADIUS)
     geometry.instanceCount = count
     tiles.needsUpdate = true
-    mesh.userData.tiles = count
   }
   return mesh
 }

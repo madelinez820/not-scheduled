@@ -1,4 +1,4 @@
-"""Cut the three window panes to the shape of their frames.
+"""Cut the five window panes to the shape of their frames.
 
   flatpak run org.blender.Blender -b INTERIOR.blend --python panes.py -- WORK_FOLDER public/cabin/panes.glb
 
@@ -17,7 +17,7 @@ work, out = sys.argv[sys.argv.index("--") + 1 :][:2]
 bpy.context.scene.unit_settings.scale_length = 1
 SHIFT = Matrix.Translation(Vector((83.501, 108.599, -181.471)))
 panes = []
-for name, new in (("glass_04", "side"), ("glass_03", "rendezvous")):
+for name, new in (("glass_04", "side"), ("glass_03", "rendezvous"), ("glass_02", "left-side"), ("glass_01", "left-rendezvous")):
     o = bpy.data.objects[name]
     o.data = o.data.copy()
     o.data.transform(SHIFT @ o.matrix_world)
@@ -42,7 +42,7 @@ free = [(x, y) for x in np.arange(-25, 25, 0.5) for y in np.arange(-10, 40, 0.5)
 free = np.array([p for p in free if math.hypot(p[0], p[1] - 8) < 24])
 cx, cy = free.mean(0)
 r = math.sqrt(len(free) * 0.25 / math.pi)
-rim = [tree.ray_cast(start + u * (cx + (r + 1.5) * math.cos(a)) + v * (cy + (r + 1.5) * math.sin(a)) - n * 40, n, 90)[3] or 0 for a in np.linspace(0, 6.28, 40)]
+rim = [tree.ray_cast(start + u * (cx + (r + 0.6) * math.cos(a)) + v * (cy + (r + 0.6) * math.sin(a)) - n * 40, n, 90)[3] or 0 for a in np.linspace(0, 6.28, 40)]
 deep = float(np.median(rim)) - 40 + 0.5
 centre = start + u * cx + v * cy + n * deep
 print("HATCH PANE centre", [round(c, 1) for c in centre], "radius", round(r, 1))

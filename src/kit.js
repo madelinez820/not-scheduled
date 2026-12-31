@@ -13,7 +13,7 @@ const FLOATING = [
 ]
 export const filmOf = (letter) => (letter === 'B' ? 'colour' : 'black')
 
-const LOWERED = { at: [8.5, -13.5, -33], turn: [0.62, 0.42, -0.05] }
+const LOWERED = { at: [13, -17.5, -38], turn: [0.5, 0.5, -0.12] }
 const RAISED = { at: [0, -9.2, -14], turn: [0, 0, 0] }
 const READING = { at: [-1, -0.5, -25], turn: [1.12, 0.12, 0.05] }
 
@@ -30,9 +30,9 @@ export async function loadKit(renderer) {
     return new THREE.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2 })
   }
   const letters = ['B', 'D', 'E', 'F', 'G']
-  const [slide, ...labels] = await Promise.all(['slide', ...letters].map(picture))
+  const [slide, barrel, ...labels] = await Promise.all(['slide', 'lens', ...letters].map(picture))
   const label = Object.fromEntries(letters.map((l, i) => [l, labels[i]]))
-  const materials = [slide, ...labels]
+  const materials = [slide, barrel, ...labels]
   for (const o of parts.children) materials.push(o.material)
 
   const sticker = (material, w, h, at, turn) => {
@@ -56,6 +56,10 @@ export async function loadKit(renderer) {
   held.matrixAutoUpdate = false // it rides along with your head
   const camera = new THREE.Group()
   for (const name of ['body', 'lens', 'sight']) camera.add(parts.getObjectByName(name))
+  const scale = new THREE.Mesh(new THREE.CylinderGeometry(3.77, 3.77, 2.48, 96, 1, true), barrel)
+  scale.rotation.x = -Math.PI / 2
+  scale.position.z = -14.5
+  camera.add(scale)
   held.add(camera)
 
   const kit = { loose, held, loaded: null, reading: null, raise: 0, wantRaised: false, busy: false }
@@ -157,7 +161,7 @@ export async function loadKit(renderer) {
       m.quaternion.premultiply(spin.setFromEuler(euler.set(tumble.x * dt, tumble.y * dt, tumble.z * dt)))
     }
     kit.raise = Math.min(1, Math.max(0, kit.raise + (kit.wantRaised ? dt : -dt) / 0.42))
-    const narrow = Math.min(1, eye.aspect / 1.1)
+    const narrow = 0.2 + 0.8 * Math.min(1, eye.aspect / 1.1)
     const low = { at: [LOWERED.at[0] * narrow, LOWERED.at[1], LOWERED.at[2]], turn: LOWERED.turn }
     const r = ease(kit.raise)
     pose(camera, [low, RAISED], r, ease(Math.min(1, kit.raise * 1.25)))

@@ -7,7 +7,7 @@ const PASSES = 12
 
 export const FILMS = {
   colour: { colour: 1, contrast: 1.34, grain: 0.03, speed: 1 },
-  black: { colour: 0, contrast: 1.2, grain: 0.05, speed: 1.15 },
+  black: { colour: 0, contrast: 1.2, grain: 0.045, speed: 0.95 },
 }
 
 const filmShader = /* glsl */ `
@@ -36,7 +36,7 @@ const filmShader = /* glsl */ `
     for (int i = 0; i < 48; i++) {
       float r = sqrt((float(i) + 0.5) / 48.0) * 0.26;
       float a = float(i) * 2.39996;
-      open += texture(mask, (vUv + vec2(cos(a), sin(a)) * r) * 0.5 + 0.25).r;
+      open += textureLod(mask, (vUv + vec2(cos(a), sin(a)) * r) * 0.5 + 0.25, 3.5).r;
     }
     return open / 48.0;
   }
@@ -50,7 +50,8 @@ const develop = /* glsl */ `
     vec3 wide = textureLod(scene, vUv, 6.5).rgb;
     vec3 all = textureLod(scene, vUv, 9.0).rgb;
     light = light * 0.95 + near * vec3(0.045, 0.03, 0.02) + wide * 0.006;
-    light = mix(light, wide * 0.55 + all * 0.45, haze);
+    vec3 halo = textureLod(scene, vUv, 5.2).rgb;
+    light = mix(light, halo * 0.3 + wide * 0.35 + all * 0.35, haze);
     light *= clear();
     vec2 v = vUv - 0.5;
     light *= 1.0 - 0.55 * dot(v, v);
@@ -61,7 +62,7 @@ const develop = /* glsl */ `
     // the film's own curve: slow to start, slow to finish, steep in between
     vec3 x = pow(max(light, 0.0), vec3(contrast) * mix(vec3(1.0), vec3(1.03, 1.0, 0.97), colour));
     vec3 seen = x / (x + 0.45);
-    seen += mix(vec3(0.0028), vec3(0.0016, 0.0024, 0.0034), colour);
+    seen += mix(vec3(0.0016), vec3(0.0009, 0.0011, 0.0015), colour);
 
     vec3 c = sRGBTransferOETF(vec4(seen, 1.0)).rgb;
     float grey = dot(c, vec3(0.33));
@@ -83,7 +84,7 @@ export function makeDarkroom(renderer, outside, inside) {
     generateMipmaps: true,
     minFilter: THREE.LinearMipmapLinearFilter,
   })
-  const mask = new THREE.WebGLRenderTarget(192, 192)
+  const mask = new THREE.WebGLRenderTarget(512, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter })
   const print = new THREE.WebGLRenderTarget(SIZE, SIZE, { depthBuffer: false })
   const shut = new THREE.MeshBasicMaterial({ color: 0, side: THREE.DoubleSide })
   const uniforms = {
@@ -129,6 +130,7 @@ export function makeDarkroom(renderer, outside, inside) {
   // look: which way the lens points outside. eye, head: where the camera is in the cabin.
   return function expose({ look, eye, head, film, aperture, haze = 0 }) {
     lens.quaternion.copy(look)
+    outside.look(lens, 0.25)
     renderer.setClearColor(black, 1)
     renderer.setRenderTarget(exposed)
     renderer.clear()

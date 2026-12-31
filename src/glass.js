@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 
 // The window panes. Sealant gassed out in orbit and fogged the hatch window badly and
 // the side windows a little. The rendezvous windows stayed clear.
-const FOG = { side: [0.04, 3], rendezvous: [0.008, 11], 'hatch-window': [0.16, 23] }
+const FOG = { side: [0.035, 3], rendezvous: [0.008, 11], 'left-side': [0.035, 31], 'left-rendezvous': [0.008, 47], 'hatch-window': [0.1, 23] }
 
 export async function loadGlass() {
   const { scene } = await new GLTFLoader().loadAsync(import.meta.env.BASE_URL + 'cabin/panes.glb')
@@ -48,10 +48,9 @@ export async function loadGlass() {
           vec2 p = vPane * size / 10.0 + seed;
           // fog gathers toward the edge of the pane; a wiped patch in the middle
           float edge = smoothstep(0.05, 0.42, length(vPane));
-          float film = fog * (0.45 + 0.9 * edge) * (0.55 + 0.9 * cloud(p * 1.3));
+          float film = fog * (0.45 + 0.9 * edge) * (0.25 + 1.5 * cloud(p * 1.3));
           // where a glove or a nose has been
-          vec2 q = mat2(0.86, -0.5, 0.5, 0.86) * p;
-          float wipe = smoothstep(0.6, 0.85, cloud(vec2(q.x * 1.1, q.y * 6.0) + 3.0)) * 0.05;
+          float wipe = smoothstep(0.62, 0.9, cloud(p * 1.7 + 0.8 * cloud(p * 3.0) + 3.0)) * 0.05;
           float dust = smoothstep(0.985, 1.0, noise(p * 26.0)) * 0.1;
           float a = film + wipe * (0.3 + fog * 4.0) + dust * 0.6;
           // the Moon lights the film from below
@@ -61,5 +60,22 @@ export async function loadGlass() {
       `,
     })
   }
-  return scene
+
+  // The scan has hairline gaps between its panels. Blank out everything that is not
+  // behind a pane, so the Moon can never shine through one.
+  const holes = new THREE.Scene()
+  const hole = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide })
+  for (const pane of scene.children) holes.add(new THREE.Mesh(pane.geometry, hole))
+  const blank = new THREE.Mesh(
+    new THREE.PlaneGeometry(2, 2),
+    new THREE.ShaderMaterial({
+      depthWrite: false,
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.99999, 1.0); }',
+      fragmentShader: 'void main() { gl_FragColor = vec4(0.004, 0.004, 0.0035, 1.0); }',
+    }),
+  )
+  blank.frustumCulled = false
+  blank.renderOrder = 1
+  holes.add(blank)
+  return { panes: scene, holes }
 }

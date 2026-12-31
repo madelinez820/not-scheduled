@@ -4,8 +4,9 @@ const MET = (t) => {
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
 const HIS = {
-  colour: { src: 'film/as08-14-2383.webp', name: 'AS08-14-2383', time: 159 },
-  black: { src: 'film/as08-13-2329.webp', name: 'AS08-13-2329', time: 97 },
+  // he held the camera sideways; turned here so the Moon is underfoot in both
+  colour: { src: 'film/as08-14-2383.webp', name: 'AS08-14-2383', time: 159, window: 'rendezvous window', turn: true },
+  black: { src: 'film/as08-13-2329.webp', name: 'AS08-13-2329', time: 97, window: 'side window' },
 }
 
 const el = (tag, props = {}, ...kids) => {
@@ -16,10 +17,10 @@ const el = (tag, props = {}, ...kids) => {
 
 function verdict(f) {
   if (!f) return 'You never pressed the shutter. It comes up again in two hours.'
-  if (!f.earth) return 'No Earth in this one.'
+  if (!f.earth) return 'There is no Earth in this one.'
   const gap = Math.round(f.time - HIS[f.film].time)
-  const when = gap === 0 ? 'In the same second as his.' : `${Math.abs(gap)} second${Math.abs(gap) === 1 ? '' : 's'} ${gap < 0 ? 'before' : 'after'} his.`
-  return f.film === 'colour' ? when : `${when} In black and white.`
+  const when = gap === 0 ? 'You pressed the shutter in the same second he did.' : `You pressed the shutter ${Math.abs(gap)} second${Math.abs(gap) === 1 ? '' : 's'} ${gap < 0 ? 'before' : 'after'} he did.`
+  return when
 }
 
 export function layOut(root, frames, again) {
@@ -37,12 +38,12 @@ export function layOut(root, frames, again) {
     pick = f
     const real = HIS[f?.film ?? 'colour']
     mine.replaceChildren(
-      ...(f ? [f.picture] : [el('div', { className: 'blank' })]),
-      el('figcaption', {}, el('b', { textContent: 'You' }), f ? `${MET(f.time)}  ${f.window}\nMagazine ${f.letter}  1/250 at ${f.stop}` : ''),
+      el('div', { className: 'film' }, ...(f ? [f.picture] : [])),
+      el('figcaption', {}, el('b', { textContent: 'You' }), f ? `${MET(f.time)}, ${f.window.toLowerCase()}\nMagazine ${f.letter}, 1/250 at ${f.stop}` : ''),
     )
     his.replaceChildren(
-      el('img', { src: base + real.src, alt: 'The Earth above the Moon, photographed by Bill Anders' }),
-      el('figcaption', {}, el('b', { textContent: 'Bill Anders' }), `${MET(real.time)}\n${real.name}`),
+      el('div', { className: 'film' }, el('img', { src: base + real.src, className: real.turn ? 'turned' : '', alt: 'The Earth above the Moon, photographed by Bill Anders' })),
+      el('figcaption', {}, el('b', { textContent: 'Bill Anders' }), `${MET(real.time)}, ${real.window}\n${real.name}`),
     )
     say.textContent = verdict(f)
     save.hidden = !f
