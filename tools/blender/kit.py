@@ -37,14 +37,28 @@ def paint(name, base, rough, metal, bare=None, crinkle=0.0, wear=0.5):
     smear.inputs["To Min"].default_value = rough - 0.09
     smear.inputs["To Max"].default_value = rough + 0.14
     l.new(noise.outputs[0], smear.inputs["Value"])
-    l.new(smear.outputs[0], bsdf.inputs["Roughness"])
+    # sprayed enamel is pebbled, and handling polishes the tops of the pebbles
+    pebble = n.new("ShaderNodeTexNoise")
+    pebble.inputs["Scale"].default_value = 16
+    pebble.inputs["Detail"].default_value = 3
+    l.new(coord.outputs["Object"], pebble.inputs["Vector"])
+    grit = n.new("ShaderNodeMath")
+    grit.operation = "MULTIPLY_ADD"
+    grit.inputs[1].default_value = 0.5
+    l.new(pebble.outputs[0], grit.inputs[0])
+    drop = n.new("ShaderNodeMath")
+    drop.operation = "SUBTRACT"
+    drop.inputs[1].default_value = 0.25
+    l.new(smear.outputs[0], drop.inputs[0])
+    l.new(drop.outputs[0], grit.inputs[2])
+    l.new(grit.outputs[0], bsdf.inputs["Roughness"])
     if bare:
         geo = n.new("ShaderNodeNewGeometry")
         edge = n.new("ShaderNodeMapRange")
         # an edge is wherever a rounded-off normal disagrees with the real one
         soft = n.new("ShaderNodeBevel")
         soft.samples = 16
-        soft.inputs["Radius"].default_value = 0.13
+        soft.inputs["Radius"].default_value = 0.2
         agree = n.new("ShaderNodeVectorMath")
         agree.operation = "DOT_PRODUCT"
         l.new(soft.outputs[0], agree.inputs[0])
@@ -75,7 +89,7 @@ def paint(name, base, rough, metal, bare=None, crinkle=0.0, wear=0.5):
     return m
 
 
-BLACK = paint("black", (0.022, 0.024, 0.030), 0.42, 0.25, (0.24, 0.23, 0.215))
+BLACK = paint("black", (0.022, 0.024, 0.030), 0.42, 0.25, (0.30, 0.285, 0.26), wear=0.95)
 LEATHER = paint("panel", (0.014, 0.014, 0.016), 0.62, 0.0, (0.12, 0.12, 0.12), wear=0.2)
 STEEL = paint("steel", (0.44, 0.43, 0.41), 0.3, 1.0)
 CHROME = paint("bright", (0.62, 0.61, 0.58), 0.22, 1.0)
@@ -122,9 +136,10 @@ def drum(r, length, at, m, axis="Y", bevel=0.06, sides=64, r2=None, grooves=0, n
     if grooves:
         for v in bm.verts:
             a = math.atan2(v.co.y, v.co.x)
-            if math.cos(a * grooves) < -0.2:
-                v.co.x *= 1 - 0.09 / r
-                v.co.y *= 1 - 0.09 / r
+            # flat-topped ridges with straight sides, as a milling cutter leaves them
+            if math.cos(a * grooves + 0.01) < -0.3:
+                v.co.x *= 1 - 0.13 / r
+                v.co.y *= 1 - 0.13 / r
     me = bpy.data.meshes.new(name)
     bm.to_mesh(me)
     turn = {"Y": Matrix.Rotation(-math.pi / 2, 4, "X"), "X": Matrix.Rotation(math.pi / 2, 4, "Y"), "Z": Matrix()}[axis]
@@ -132,7 +147,12 @@ def drum(r, length, at, m, axis="Y", bevel=0.06, sides=64, r2=None, grooves=0, n
     o = bpy.data.objects.new(name, me)
     scene.collection.objects.link(o)
     o.location = at
-    return finish(o, m, bevel, 2)
+    finish(o, m, 0 if grooves else bevel, 2)
+    if grooves:
+        for p in o.data.polygons:
+            p.use_smooth = False
+        o.modifiers.clear()
+    return o
 
 
 def wire(points, r, m, closed=False, name="wire"):
@@ -244,10 +264,13 @@ group("body", body)
 lens = [
     drum(3.9, 1.2, (0, 9.3, 0), BLACK, bevel=0.1),
     drum(3.65, 1.7, (0, 10.7, 0), BLACK, grooves=0),
-    drum(3.95, 1.4, (0, 12.2, 0), BLACK, sides=180, grooves=60),
+    drum(3.7, 0.14, (0, 11.45, 0), BLACK, bevel=0.03),
+    drum(3.95, 1.4, (0, 12.2, 0), BLACK, sides=288, grooves=48),
     drum(3.72, 0.12, (0, 13.0, 0), STEEL, bevel=0.02),
     drum(3.75, 3.0, (0, 14.5, 0), BLACK),
-    drum(4.1, 2.6, (0, 17.2, 0), BLACK, sides=180, grooves=60),
+    drum(4.1, 2.6, (0, 17.2, 0), BLACK, sides=288, grooves=48),
+    drum(4.18, 0.22, (0, 18.55, 0), BLACK, bevel=0.05),
+    drum(4.18, 0.22, (0, 15.85, 0), BLACK, bevel=0.05),
     drum(4.25, 3.0, (0, 20.0, 0), BLACK, r2=4.4),
     drum(3.9, 0.1, (0, 21.55, 0), GLASS, bevel=0.0),
     wire(circle(4.28, (0, 21.5, 0)), 0.13, BLACK, True),

@@ -18,10 +18,17 @@ def worn(im, dirt=0.16):
     """Handled for a week: softer edges, scuffs, uneven ink."""
     w, h = im.size
     a = np.asarray(im).astype(np.float32)
-    n = Image.fromarray((rng.random((h // 24 + 1, w // 24 + 1)) * 255).astype(np.uint8)).resize((w, h), 3)
-    fine = Image.fromarray((rng.random((h // 2 + 1, w // 2 + 1)) * 255).astype(np.uint8)).resize((w, h), 3)
-    k = 1 - dirt * (np.asarray(n) / 255.0) - 0.06 * (np.asarray(fine) / 255.0)
+    # paper fibre is finer than a pixel; thumb marks are broad and faint, worst at the edges
+    fibre = rng.normal(0, 1, (h, w))
+    broad = np.asarray(Image.fromarray((rng.random((4, 6)) * 255).astype(np.uint8)).resize((w, h), 3)) / 255.0
+    y, x = np.mgrid[0:h, 0:w]
+    edge = np.exp(-np.minimum(np.minimum(x, w - x), np.minimum(y, h - y)) / 22.0)
+    k = 1 - dirt * 0.7 * broad - 0.035 * fibre - 0.3 * edge * (0.4 + 0.6 * broad)
     a[..., :3] *= k[..., None]
+    # ink rubbed off in flecks
+    rub = np.asarray(Image.fromarray((rng.random((h // 3 + 1, w // 3 + 1)) * 255).astype(np.uint8)).resize((w, h), 3)) / 255.0
+    flecks = np.clip((rub - 0.9) * 9, 0, 0.6)[..., None]
+    a[..., :3] = a[..., :3] * (1 - flecks) + np.array(im.getpixel((w // 2, 14))[:3]) * flecks
     im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
     d = ImageDraw.Draw(im)
     for _ in range(9):
