@@ -2,9 +2,11 @@
 
 You are in Apollo 8 on Christmas Eve 1968, with the crew's real voices, and the Earth is about to come up: find the colour film, get to a clear window and take the photograph.
 
-[![The Earth just above the Moon's edge, seen through the side window of an Apollo cabin, with a Hasselblad loaded with black and white film in front of it](screenshot.png)](recordings/demo/full-run-2-find-the-film-and-take-the-photograph.mp4)
+![The Earth just above the Moon's edge, seen through the side window of an Apollo cabin, with a Hasselblad loaded with black and white film in front of it](screenshot.png)
 
-**[▶ Watch the demo](recordings/demo/full-run-2-find-the-film-and-take-the-photograph.mp4)** (1:42, with sound)
+<p align="center"><img src="pictures/find-the-film.webp" width="340" alt="Finding the colour film in the cabin, going to a clear window and bringing the Earth into the viewfinder"></p>
+
+[Download the full demo](recordings/demo/full-run-2-find-the-film-and-take-the-photograph.mp4) (1:42, with sound)
 
 ## Run it
 
