@@ -40,20 +40,6 @@ When the tape runs out you see your frames on a light table beside the real ones
 
 The scripts that made every file are in `tools/`, with the Blender file for the camera. The cabin's Blender files are over GitHub's 100 MB limit, so only the scripts that build them are here. You don't need any of it, or Blender, to run the game.
 
-## What is real and what is not
-
-Real: the voices and their timing, the flight path, the Moon's hills and large craters, the cabin's surfaces, the two photographs, the film types and the settings.
-
-Not real, or not certain:
-
-- The cabin is Apollo 11's *Columbia*, not Apollo 8's. They were the same model of ship, but details differ.
-- The Earth is cut out of Anders' own colour frame, so it does not turn.
-- The orbiter pictures stop at about 100 metres a pixel. Smaller craters are made up.
-- I modelled the camera, the magazines and their labels from museum photographs, and filled the gap round the hatch.
-- Borman and Lovell are only voices. You are alone in the cabin.
-- Nobody wrote down the second the black and white frame was taken. "About 75:47:37" is my estimate from where the Earth is in it, so the page never scores you against it. Accounts also differ on who pressed the shutter for that one.
-- In the real cabin Lovell passed Anders the film. Here you find it yourself.
-
 ## Sources and licences
 
 | What | From | Terms |
